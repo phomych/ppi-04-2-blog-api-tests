@@ -16,4 +16,26 @@ describe('getRelatedPosts', () => {
 
     expect(await related(id)).toEqual(['Два спільні теги', 'Один спільний тег']);
   });
+
+  it('не показує чернетки', async () => {
+    const { id } = await createPost({ tags: ['гори'] });
+    await createPost({ title: 'Чернетка', tags: ['гори'], status: 'draft' });
+
+    expect(await related(id)).toEqual([]);
+  });
+
+  it('за однакової схожості спершу новіші, не більше ніж limit', async () => {
+    const { id } = await createPost({ tags: ['гори'] });
+    for (const title of ['Перший', 'Другий', 'Третій']) await createPost({ title, tags: ['гори'] });
+
+    expect(await related(id, 2)).toEqual(['Третій', 'Другий']);
+  });
+
+  it('повертає порожній список для поста без тегів і для неіснуючого', async () => {
+    const { id } = await createPost();
+    await createPost({ tags: ['гори'] });
+
+    expect(await related(id)).toEqual([]);
+    expect(await related(999)).toEqual([]);
+  });
 });
