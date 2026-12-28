@@ -6,12 +6,20 @@ import {
   createPost,
   deletePost,
   findPost,
+  getRelatedPosts,
   listPosts,
   publishPost,
   updatePost,
   type Post,
 } from './posts.js';
-import { HttpError, parseCreate, parseId, parseListQuery, parseUpdate } from './validation.js';
+import {
+  HttpError,
+  parseCreate,
+  parseId,
+  parseListQuery,
+  parseRelatedLimit,
+  parseUpdate,
+} from './validation.js';
 
 function notFound(): HttpError {
   return new HttpError(404, 'Не знайдено');
@@ -75,6 +83,12 @@ export function createApp(pool: Pool): Express {
 
   app.get('/posts/:id', auth.optional, async (req, res) => {
     res.json(await loadVisiblePost(parseId(req.params.id), currentUser(res)));
+  });
+
+  app.get('/posts/:id/related', auth.optional, async (req, res) => {
+    const limit = parseRelatedLimit(req.query.limit);
+    const post = await loadVisiblePost(parseId(req.params.id), currentUser(res));
+    res.json({ items: await getRelatedPosts(pool, post.id, limit) });
   });
 
   app.put('/posts/:id', auth.required, json, async (req, res) => {

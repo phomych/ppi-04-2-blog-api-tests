@@ -108,3 +108,7 @@ export function parseListQuery(query: Record<string, unknown>): ListQuery {
     status: status === undefined ? null : parseStatus(status),
   };
 }
+
+export function parseRelatedLimit(value: unknown): number {
+  return value === undefined ? 5 : parsePositiveInt(value, 'limit', 20);
+}
