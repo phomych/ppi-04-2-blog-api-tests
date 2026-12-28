@@ -53,10 +53,16 @@ describe('POST /posts', () => {
   it.each([
     ['немає токена', undefined],
     ['токен із чужим секретом', bearer('anna', 'user', 'інший секрет')],
+    ['токен із невідомою роллю', bearer('anna', 'owner')],
   ])('401: %s', async (_name, token) => {
     const call = api.post('/posts').send({ title: 'Пост', content: 'Текст' });
     await (token ? call.set('Authorization', token) : call).expect(401);
     expect(await countPosts()).toBe(0);
+  });
+
+  it('без токена тіло не розбирається: зламаний JSON теж дає 401', async () => {
+    await api.post('/posts').type('json').send('{').expect(401);
+    await api.post('/posts').set('Authorization', anna).type('json').send('{').expect(400);
   });
 });
 
@@ -128,6 +134,7 @@ describe('PUT /posts/:id', () => {
 
   it('автор оновлює пост, статус не змінюється', async () => {
     const { id } = await createPost();
+    await pool.query("UPDATE posts SET updated_at = '2020-01-01'");
     await api
       .put(`/posts/${id}`)
       .set('Authorization', anna)
@@ -135,6 +142,7 @@ describe('PUT /posts/:id', () => {
       .expect(200);
     const { body } = await api.get(`/posts/${id}`).expect(200);
     expect(body).toMatchObject({ ...change, status: 'published' });
+    expect(body.updatedAt).not.toMatch(/^2020/);
   });
 
   it.each([
