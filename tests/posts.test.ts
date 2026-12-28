@@ -190,6 +190,23 @@ describe('POST /posts/:id/publish', () => {
   });
 });
 
+describe('GET /posts/:id/related', () => {
+  it('віддає схожі пости, типово не більше п’яти', async () => {
+    const { id } = await createPost({ tags: ['гори'] });
+    for (let i = 1; i <= 6; i++) await createPost({ title: `Схожий ${i}`, tags: ['гори'] });
+
+    const { body } = await api.get(`/posts/${id}/related`).expect(200);
+    expect(titles(body)).toEqual(['Схожий 6', 'Схожий 5', 'Схожий 4', 'Схожий 3', 'Схожий 2']);
+    expect(titles((await api.get(`/posts/${id}/related?limit=1`)).body)).toEqual(['Схожий 6']);
+  });
+
+  it('400 для неправильного limit, 404 для чужої чернетки', async () => {
+    const { id } = await createPost({ status: 'draft' });
+    await api.get(`/posts/${id}/related?limit=0`).set('Authorization', anna).expect(400);
+    await api.get(`/posts/${id}/related`).expect(404);
+  });
+});
+
 it('збій бази дає 500 без подробиць', async () => {
   const log = jest.spyOn(console, 'error').mockImplementation(() => {});
   await pool.query('ALTER TABLE posts RENAME TO posts_off');
