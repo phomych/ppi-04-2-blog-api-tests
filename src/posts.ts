@@ -90,14 +90,15 @@ export async function deletePost(pool: Pool, id: number): Promise<boolean> {
 }
 
 export async function getRelatedPosts(pool: Pool, postId: number, limit: number): Promise<Post[]> {
-  const post = await findPost(pool, postId);
-  if (!post) return [];
   const { rows } = await pool.query<Post>(
-    `SELECT ${COLUMNS} FROM posts WHERE status = 'published' ORDER BY created_at DESC, id DESC`,
+    `SELECT ${COLUMNS}
+     FROM posts, (SELECT id AS source_id, tags AS source_tags FROM posts WHERE id = $1) AS source
+     WHERE id <> source_id AND status = 'published' AND tags && source_tags
+     ORDER BY
+       cardinality(ARRAY(SELECT unnest(tags) INTERSECT SELECT unnest(source_tags))) DESC,
+       created_at DESC, id DESC
+     LIMIT $2`,
+    [postId, limit],
   );
-  const common = (other: Post) => other.tags.filter((tag) => post.tags.includes(tag)).length;
-  return rows
-    .filter((other) => other.id !== postId && common(other) > 0)
-    .sort((a, b) => common(b) - common(a))
-    .slice(0, limit);
+  return rows;
 }
